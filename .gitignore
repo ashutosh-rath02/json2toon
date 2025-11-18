@@ -1,0 +1,30 @@
+# Build artifacts
+/target
+Cargo.lock
+
+# Backup files
+**/*.rs.bk
+*.pdb
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Test coverage
+*.profraw
+*.profdata
+/coverage
+
+# Documentation
+/target/doc
+
+# CI/CD
+.env
+.env.local
+
+# Frontend config (user-specific)
+static/config.js

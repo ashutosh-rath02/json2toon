@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JSON ↔ TOON Converter</title>
+    <script src="https://cdn.jsdelivr.net/npm/gpt-tokenizer@2.1.2/index.js"></script>
+    <!-- Optional config file - create static/config.js to set API_BASE_URL -->
+    <!-- If config.js doesn't exist, API_BASE_URL will default to empty string (same origin) -->
+    <script src="config.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, sans-serif;
+        background: #f5f5f5;
+        min-height: 100vh;
+        padding: 20px;
+        color: #333;
+      }
+
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+
+      header {
+        text-align: center;
+        color: #2c3e50;
+        margin-bottom: 30px;
+      }
+
+      h1 {
+        font-size: 2.2em;
+        margin-bottom: 10px;
+        font-weight: 600;
+        color: #2c3e50;
+      }
+
+      .subtitle {
+        font-size: 1em;
+        color: #7f8c8d;
+      }
+
+      .main-content {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+      }
+
+      .panel {
+        background: white;
+        border-radius: 4px;
+        padding: 25px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e0e0e0;
+      }
+
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f0f0f0;
+      }
+
+      .panel-title {
+        font-size: 0.85em;
+        font-weight: 600;
+        color: #2c3e50;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .btn {
+        background: #34495e;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 0.9em;
+        font-weight: 500;
+        transition: background 0.2s;
+      }
+
+      .btn:hover {
+        background: #2c3e50;
+      }
+
+      .btn:active {
+        background: #1a252f;
+      }
+
+      .btn-secondary {
+        background: #95a5a6;
+      }
+
+      .btn-secondary:hover {
+        background: #7f8c8d;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 400px;
+        padding: 15px;
+        border: 1px solid #ddd;
+        border-radius: 3px;
+        font-family: "Courier New", monospace;
+        font-size: 13px;
+        resize: vertical;
+        transition: border-color 0.2s;
+        background: #fafafa;
+      }
+
+      textarea:focus {
+        outline: none;
+        border-color: #34495e;
+        background: white;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+        flex-wrap: wrap;
+      }
+
+      .error {
+        background: #fee;
+        color: #c33;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+        border-left: 4px solid #c33;
+        display: none;
+      }
+
+      .error.show {
+        display: block;
+      }
+
+      .success {
+        background: #efe;
+        color: #3c3;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+        border-left: 4px solid #3c3;
+        display: none;
+      }
+
+      .success.show {
+        display: block;
+      }
+
+      .options {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+      }
+
+      .options-title {
+        font-weight: 600;
+        margin-bottom: 10px;
+        color: #555;
+      }
+
+      .option-group {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      .option-group label {
+        font-size: 0.9em;
+        color: #666;
+      }
+
+      .option-group input,
+      .option-group select {
+        padding: 6px 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 0.9em;
+      }
+
+      .option-group input[type="number"] {
+        width: 80px;
+      }
+
+      .option-group input[type="checkbox"] {
+        width: auto;
+      }
+
+      .loading {
+        display: none;
+        text-align: center;
+        padding: 10px;
+        color: #7f8c8d;
+        font-size: 0.9em;
+      }
+
+      .loading.show {
+        display: block;
+      }
+
+      .token-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 15px;
+        background: #f8f9fa;
+        border-radius: 4px;
+        margin-top: 15px;
+        font-size: 0.85em;
+        color: #555;
+        border-top: 1px solid #e0e0e0;
+      }
+
+      .token-count {
+        font-weight: 600;
+        color: #2c3e50;
+      }
+
+      .compression-info {
+        text-align: center;
+        padding: 15px;
+        background: #e8f4f8;
+        border-radius: 4px;
+        margin-top: 20px;
+        border: 1px solid #b8d4e3;
+      }
+
+      .compression-title {
+        font-size: 0.9em;
+        color: #555;
+        margin-bottom: 8px;
+      }
+
+      .compression-value {
+        font-size: 1.5em;
+        font-weight: 600;
+        color: #2c3e50;
+      }
+
+      .compression-details {
+        font-size: 0.85em;
+        color: #7f8c8d;
+        margin-top: 5px;
+      }
+
+      @media (max-width: 768px) {
+        .main-content {
+          grid-template-columns: 1fr;
+        }
+
+        h1 {
+          font-size: 2em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>JSON ↔ TOON Converter</h1>
+        <p class="subtitle">
+          Bidirectional conversion between JSON and TOON format
+        </p>
+      </header>
+
+      <div class="main-content">
+        <!-- JSON Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">JSON</div>
+            <button class="btn btn-secondary" onclick="formatJSON()">
+              Format
+            </button>
+          </div>
+          <textarea
+            id="jsonInput"
+            placeholder='Enter JSON here, e.g.:
+{
+  "name": "Alice",
+  "age": 30,
+  "tags": ["admin", "user"]
+}'
+          ></textarea>
+          <div class="options">
+            <div class="options-title">Encoder Options</div>
+            <div class="option-group">
+              <label>Indent:</label>
+              <input type="number" id="indent" value="2" min="1" max="8" />
+            </div>
+            <div class="option-group">
+              <label>Delimiter:</label>
+              <select id="delimiter">
+                <option value="comma">Comma (,)</option>
+                <option value="tab">Tab</option>
+                <option value="pipe">Pipe (|)</option>
+              </select>
+            </div>
+          </div>
+          <div class="token-info" id="jsonTokenInfo" style="display: none">
+            <span>Tokens:</span>
+            <span class="token-count" id="jsonTokenCount">0</span>
+          </div>
+          <div class="controls">
+            <button class="btn" onclick="encodeJSON()">Convert to TOON</button>
+          </div>
+          <div class="error" id="jsonError"></div>
+        </div>
+
+        <!-- TOON Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">TOON</div>
+            <button class="btn btn-secondary" onclick="clearTOON()">
+              Clear
+            </button>
+          </div>
+          <textarea
+            id="toonInput"
+            placeholder="Enter TOON here, e.g.:
+name: Alice
+age: 30
+tags[2]: admin,user"
+          ></textarea>
+          <div class="options">
+            <div class="options-title">Decoder Options</div>
+            <div class="option-group">
+              <label>Indent:</label>
+              <input
+                type="number"
+                id="decodeIndent"
+                value="2"
+                min="1"
+                max="8"
+              />
+            </div>
+            <div class="option-group">
+              <label>
+                <input type="checkbox" id="strict" checked />
+                Strict mode
+              </label>
+            </div>
+          </div>
+          <div class="token-info" id="toonTokenInfo" style="display: none">
+            <span>Tokens:</span>
+            <span class="token-count" id="toonTokenCount">0</span>
+          </div>
+          <div class="controls">
+            <button class="btn" onclick="decodeTOON()">Convert to JSON</button>
+          </div>
+          <div class="error" id="toonError"></div>
+        </div>
+      </div>
+
+      <div class="compression-info" id="compressionInfo" style="display: none">
+        <div class="compression-title">Compression</div>
+        <div class="compression-value" id="compressionValue">0%</div>
+        <div class="compression-details" id="compressionDetails"></div>
+      </div>
+
+      <div class="loading" id="loading">Processing...</div>
+    </div>
+
+    <script>
+      // API base URL - defaults to current origin, can be overridden
+      const API_BASE_URL = window.API_BASE_URL || "";
+
+      // Count tokens using GPT tokenizer (similar to OpenAI's tiktoken)
+      // Falls back to estimation if library not loaded
+      function countTokens(text) {
+        if (!text || text.length === 0) return 0;
+
+        const trimmed = text.trim();
+        if (trimmed.length === 0) return 0;
+
+        // Try to use gpt-tokenizer if available
+        if (typeof encode !== "undefined") {
+          try {
+            // Use the encode function from gpt-tokenizer
+            const tokens = encode(trimmed);
+            return tokens ? tokens.length : 0;
+          } catch (e) {
+            console.warn("Token encoding failed, using estimation:", e);
+          }
+        }
+
+        // Fallback: More accurate estimation for structured data
+        // This approximates cl100k_base encoding used by GPT-4
+        let tokenCount = 0;
+        const words = trimmed.split(/\s+/).filter((w) => w.length > 0);
+
+        for (const word of words) {
+          // Base token for the word
+          tokenCount += 1;
+
+          // Additional tokens for special characters and long words
+          // Punctuation and special chars often get their own tokens
+          const specialChars = (
+            word.match(/[{}[\]:,."'`~!@#$%^&*()_+\-=\\|<>?\/]/g) || []
+          ).length;
+          tokenCount += Math.ceil(specialChars * 0.5);
+
+          // Very long words may be split
+          if (word.length > 20) {
+            tokenCount += Math.ceil((word.length - 20) / 10);
+          }
+        }
+
+        // Add tokens for structural elements (newlines, indentation)
+        const newlines = (trimmed.match(/\n/g) || []).length;
+        tokenCount += Math.ceil(newlines * 0.3);
+
+        return Math.max(1, tokenCount);
+      }
+
+      function updateTokenCountsFromServer(jsonTokens, toonTokens) {
+        // Show/hide token info
+        if (jsonTokens > 0) {
+          document.getElementById("jsonTokenInfo").style.display = "flex";
+          document.getElementById("jsonTokenCount").textContent =
+            jsonTokens.toLocaleString();
+        } else {
+          document.getElementById("jsonTokenInfo").style.display = "none";
+        }
+
+        if (toonTokens > 0) {
+          document.getElementById("toonTokenInfo").style.display = "flex";
+          document.getElementById("toonTokenCount").textContent =
+            toonTokens.toLocaleString();
+        } else {
+          document.getElementById("toonTokenInfo").style.display = "none";
+        }
+
+        // Update compression info
+        if (jsonTokens > 0 && toonTokens > 0) {
+          const compression = ((1 - toonTokens / jsonTokens) * 100).toFixed(1);
+          const saved = jsonTokens - toonTokens;
+
+          document.getElementById("compressionInfo").style.display = "block";
+          document.getElementById("compressionValue").textContent =
+            compression >= 0
+              ? `${compression}% smaller`
+              : `${Math.abs(compression)}% larger`;
+          document.getElementById(
+            "compressionDetails"
+          ).textContent = `Saved ${saved.toLocaleString()} tokens (${jsonTokens.toLocaleString()} → ${toonTokens.toLocaleString()})`;
+        } else {
+          document.getElementById("compressionInfo").style.display = "none";
+        }
+      }
+
+      function updateTokenCounts() {
+        const jsonText = document.getElementById("jsonInput").value.trim();
+        const toonText = document.getElementById("toonInput").value.trim();
+
+        // For JSON, count tokens from compact JSON (same as server does)
+        let jsonTokens = 0;
+        if (jsonText) {
+          try {
+            // Parse and re-stringify to compact form (matches server behavior)
+            const parsed = JSON.parse(jsonText);
+            const compactJson = JSON.stringify(parsed);
+            jsonTokens = countTokens(compactJson);
+          } catch (e) {
+            // If JSON is invalid, count the raw text
+            jsonTokens = countTokens(jsonText);
+          }
+        }
+
+        const toonTokens = countTokens(toonText);
+
+        updateTokenCountsFromServer(jsonTokens, toonTokens);
+      }
+
+      async function encodeJSON() {
+        const jsonText = document.getElementById("jsonInput").value.trim();
+        const errorDiv = document.getElementById("jsonError");
+        const toonInput = document.getElementById("toonInput");
+        const loading = document.getElementById("loading");
+
+        errorDiv.classList.remove("show");
+        loading.classList.add("show");
+
+        if (!jsonText) {
+          showError("jsonError", "Please enter JSON to convert");
+          loading.classList.remove("show");
+          return;
+        }
+
+        try {
+          const json = JSON.parse(jsonText);
+          const indent = parseInt(document.getElementById("indent").value) || 2;
+          const delimiter = document.getElementById("delimiter").value;
+
+          const response = await fetch(`${API_BASE_URL}/api/encode`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              json: json,
+              options: {
+                indent: indent,
+                delimiter: delimiter,
+              },
+            }),
+          });
+
+          const responseText = await response.text();
+          let data;
+
+          if (!responseText || responseText.trim().length === 0) {
+            showError(
+              "jsonError",
+              `Server returned empty response (Status: ${response.status} ${response.statusText})`
+            );
+            loading.classList.remove("show");
+            return;
+          }
+
+          try {
+            data = JSON.parse(responseText);
+          } catch (e) {
+            showError(
+              "jsonError",
+              "Server returned invalid JSON: " + responseText.substring(0, 100)
+            );
+            loading.classList.remove("show");
+            return;
+          }
+
+          if (response.ok) {
+            toonInput.value = data.toon;
+            errorDiv.classList.remove("show");
+            // Use server-provided token counts if available, otherwise calculate client-side
+            if (
+              data.json_tokens !== undefined &&
+              data.toon_tokens !== undefined
+            ) {
+              updateTokenCountsFromServer(data.json_tokens, data.toon_tokens);
+            } else {
+              updateTokenCounts();
+            }
+          } else {
+            showError("jsonError", data.error || "Encoding failed");
+          }
+        } catch (e) {
+          if (e instanceof SyntaxError && e.message.includes("JSON")) {
+            showError("jsonError", "Invalid JSON: " + e.message);
+          } else {
+            showError("jsonError", "Error: " + e.message);
+          }
+        } finally {
+          loading.classList.remove("show");
+        }
+      }
+
+      async function decodeTOON() {
+        const toonText = document.getElementById("toonInput").value.trim();
+        const errorDiv = document.getElementById("toonError");
+        const jsonInput = document.getElementById("jsonInput");
+        const loading = document.getElementById("loading");
+
+        errorDiv.classList.remove("show");
+        loading.classList.add("show");
+
+        if (!toonText) {
+          showError("toonError", "Please enter TOON to convert");
+          loading.classList.remove("show");
+          return;
+        }
+
+        try {
+          const indent =
+            parseInt(document.getElementById("decodeIndent").value) || 2;
+          const strict = document.getElementById("strict").checked;
+
+          const response = await fetch(`${API_BASE_URL}/api/decode`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              toon: toonText,
+              options: {
+                indent: indent,
+                strict: strict,
+              },
+            }),
+          });
+
+          const responseText = await response.text();
+          let data;
+
+          if (!responseText || responseText.trim().length === 0) {
+            showError(
+              "toonError",
+              `Server returned empty response (Status: ${response.status} ${response.statusText})`
+            );
+            loading.classList.remove("show");
+            return;
+          }
+
+          try {
+            data = JSON.parse(responseText);
+          } catch (e) {
+            showError(
+              "toonError",
+              "Server returned invalid JSON: " + responseText.substring(0, 100)
+            );
+            loading.classList.remove("show");
+            return;
+          }
+
+          if (response.ok) {
+            jsonInput.value = JSON.stringify(data.json, null, indent);
+            errorDiv.classList.remove("show");
+            // Use server-provided token counts if available, otherwise calculate client-side
+            if (
+              data.json_tokens !== undefined &&
+              data.toon_tokens !== undefined
+            ) {
+              updateTokenCountsFromServer(data.json_tokens, data.toon_tokens);
+            } else {
+              updateTokenCounts();
+            }
+          } else {
+            showError("toonError", data.error || "Decoding failed");
+          }
+        } catch (e) {
+          showError("toonError", "Decoding error: " + e.message);
+        } finally {
+          loading.classList.remove("show");
+        }
+      }
+
+      function formatJSON() {
+        const jsonInput = document.getElementById("jsonInput");
+        const errorDiv = document.getElementById("jsonError");
+
+        try {
+          const json = JSON.parse(jsonInput.value);
+          jsonInput.value = JSON.stringify(json, null, 2);
+          errorDiv.classList.remove("show");
+        } catch (e) {
+          showError("jsonError", "Invalid JSON: " + e.message);
+        }
+      }
+
+      function clearTOON() {
+        document.getElementById("toonInput").value = "";
+        document.getElementById("toonError").classList.remove("show");
+      }
+
+      function showError(id, message) {
+        const errorDiv = document.getElementById(id);
+        errorDiv.textContent = message;
+        errorDiv.classList.add("show");
+      }
+
+      // Update token counts on input
+      document
+        .getElementById("jsonInput")
+        .addEventListener("input", updateTokenCounts);
+      document
+        .getElementById("toonInput")
+        .addEventListener("input", updateTokenCounts);
+
+      // Allow Enter+Ctrl/Cmd to convert
+      document.getElementById("jsonInput").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          encodeJSON();
+        }
+      });
+
+      document.getElementById("toonInput").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          decodeTOON();
+        }
+      });
+
+      // Initial token count update
+      updateTokenCounts();
+    </script>
+  </body>
+</html>
